@@ -349,8 +349,8 @@ Zero omits the glTF volume extension. Cycles still uses the medium. It creates n
 Export: GLB carries `KHR_materials_volume`, `KHR_materials_ior` and transmission (distances in world
 metres, thickness in mesh units). **glTF has no ratified scattering**: a scattering medium exports its
 total extinction as volume attenuation, so a GLB viewer, and Blender after reimport, show smoke or fog
-as a dark medium. USD Preview Surface carries IOR and coat, transmission as `opacity * (1 -
-transmission)`, no volume or sheen: fully transmitting water, glass, smoke or fog can be invisible.
+as a dark medium. USD Preview Surface carries IOR and coat, opacity with `opacityMode`, transmission
+and absorption as inputs, no volume or sheen: a fully transmitting look stays visible.
 IFC carries surface colour, transparency `max(1-opacity, .85*transmission)` and GLASS reflectance. OBJ
 carries diffuse colours in a companion MTL, URDF colour and opacity, STL nothing.
 
