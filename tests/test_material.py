@@ -346,16 +346,9 @@ class Nature(unittest.TestCase):
                         s3d.export(ob, path)
                         text = path.read_text()
                         self.assertIn('float inputs:roughness = '+str(v['roughness']).rstrip('0').rstrip('.'), text)
-                        self.assertIn('float inputs:opacity = '+str(v['opacity']).rstrip('0').rstrip('.'), text)
-                        if v['transmission']:
-                            self.assertIn('uniform token inputs:opacityMode = "blend"', text)
-                            self.assertIn('float inputs:transmission = '
-                                          + str(v['transmission']).rstrip('0').rstrip('.'), text)
-                        if v['absorb_distance']:
-                            absorb = materials._linear(v['absorb'])[:3]
-                            self.assertIn('color3f inputs:absorptionColor = ('
-                                          + ', '.join(f'{c:.9g}' for c in absorb) + ')', text)
-                            self.assertIn('float inputs:absorptionDistance = 1', text)
+                        self.assertIn(f"float inputs:opacity = {v['opacity'] * (1 - 0.8 * v['transmission']):.9g}\n", text)
+                        self.assertNotIn('inputs:transmission', text)
+                        self.assertNotIn('inputs:opacityMode', text)
                         self.assertNotIn('inputs:sheen', text)
                         if v['coat']:
                             self.assertIn('float inputs:clearcoat = '+str(v['coat']), text)
@@ -527,11 +520,8 @@ os._exit(0)
             s3d.export(ob, usd)
             s3d.export(ob, ifc)
             self.assertIn("float inputs:ior = 1.333", usd.read_text())
-            self.assertIn("float inputs:opacity = 1", usd.read_text())
-            self.assertIn('uniform token inputs:opacityMode = "blend"', usd.read_text())
-            self.assertIn("float inputs:transmission = 1", usd.read_text())
-            self.assertIn("color3f inputs:absorptionColor", usd.read_text())
-            self.assertIn("float inputs:absorptionDistance = 1", usd.read_text())
+            self.assertIn("float inputs:opacity = 0.2\n", usd.read_text())
+            self.assertNotIn("absorption", usd.read_text().lower())
             self.assertIn(".GLASS.", ifc.read_text())
             self.assertNotIn("absorption", ifc.read_text().lower())
 

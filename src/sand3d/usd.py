@@ -21,11 +21,10 @@ under it three scopes:
   of a turn and a slide: they ignore the coupling, not the joint. A `free` joint has no
   UsdPhysics equivalent: its child is a rigid body of its own, with no joint. What has
   no joint welds into its body, as in the URDF: no `PhysicsFixedJoint`.
-- `Looks`: a `UsdPreviewSurface` per look `material` set, bound to its meshes. Its opacity
-  is the look's own, with `opacityMode` "blend" where the look is transparent or
-  transmissive, so a glass stays visible; transmission and absorption are carried as
-  `inputs:transmission`, `inputs:absorptionColor` and `inputs:absorptionDistance` —
-  Preview Surface defines none of them, but a reader that knows them reads them.
+- `Looks`: a `UsdPreviewSurface` per look `material` set, bound to its meshes. It has no
+  transmission: a transmissive look is written in its opacity, down to a fifth for a fully
+  transmissive one, so a glass stays visible and see-through where its reflections are not
+  drawn. Preview Surface has no refraction and no medium: absorption is not written.
 
 Names are the URDF's, made USD identifiers (any other character becomes `_`, a leading
 digit takes one before it) and unique by a suffix, in a fixed order. Text only: `.usdc`,
@@ -207,9 +206,8 @@ def _light(out, name, ob, m, unit):
     out.close()
 
 
-def _look(out, path, tag, unit):
-    """The Material of a tag, at `path`: a UsdPreviewSurface of its values. `unit` is metres
-    per program unit, for the absorption distance."""
+def _look(out, path, tag):
+    """The Material of a tag, at `path`: a UsdPreviewSurface of its values."""
     v = materials.look(tag)
     rgb = materials._linear(v["color"])[:3]
     out.open(f'def Material "{path.rsplit("/", 1)[1]}"')
@@ -219,21 +217,12 @@ def _look(out, path, tag, unit):
     out(f"color3f inputs:diffuseColor = {_tuple(rgb)}")
     out(f"float inputs:roughness = {_num(v['roughness'])}")
     out(f"float inputs:metallic = {_num(v['metallic'])}")
-    out(f"float inputs:opacity = {_num(v['opacity'])}")
-    if v["opacity"] < 1 or v["transmission"]:
-        # Preview Surface ignores opacity unless the mode says so; a transmissive look
-        # is opaque in its own right, so blend keeps it visible rather than gone.
-        out('uniform token inputs:opacityMode = "blend"')
-    if v["transmission"]:
-        # Preview Surface defines no transmission: carried for a reader that knows it.
-        out(f"float inputs:transmission = {_num(v['transmission'])}")
+    # Preview Surface has no transmission. Opacity 0 would hide a glass in viewers that
+    # drop the specular of what is not there: a fully transmissive look keeps a fifth.
+    out(f"float inputs:opacity = {_num(v['opacity'] * (1 - 0.8 * v['transmission']))}")
     if v["ior"] != 1.5:  # Preview Surface defaults to 1.5; keep existing files unchanged.
         out(f"float inputs:ior = {_num(v['ior'])}")
-    if v["absorb_distance"] > 0:
-        # Preview Surface has no medium: carry the absorption as its colour over its
-        # distance, in metres, for a reader that knows it.
-        out(f"color3f inputs:absorptionColor = {_tuple(materials._linear(v['absorb'])[:3])}")
-        out(f"float inputs:absorptionDistance = {_num(v['absorb_distance'] * unit)}")
+    # Preview Surface has no volume absorption or thickness.
     if v["coat"]:
         out(f"float inputs:clearcoat = {_num(v['coat'])}")
         out("float inputs:clearcoatRoughness = 0.05")
@@ -316,7 +305,7 @@ def write_usda(root, path):
     if looks:
         out.open('def Scope "Looks"')
         for tag, at in looks.items():
-            _look(out, at, tag, unit)
+            _look(out, at, tag)
         out.close()
     out.close()
 
